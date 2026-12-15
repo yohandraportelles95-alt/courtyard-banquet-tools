@@ -705,7 +705,7 @@ h1{
 .custom-choice{margin-top:12px;max-width:680px}
 .custom-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .custom-options label{display:block;font-size:11px;font-weight:bold;margin-bottom:5px}
-.custom-options input,.custom-options select{width:100%;min-width:0;padding:8px;border:1px solid #b9ab89;border-radius:3px;font:12px Arial,sans-serif}
+.custom-options textarea,.custom-options input,.custom-options select{width:100%;min-width:0;padding:8px;border:1px solid #b9ab89;border-radius:3px;font:12px Arial,sans-serif}
 .custom-options .custom-wide{grid-column:1/-1}
 .custom-hint{font-size:11px;color:#ddd8ce;line-height:1.4}
 .custom-card .buffet-info{min-width:0;min-height:0}
@@ -1167,22 +1167,22 @@ h1{
       <input type="checkbox" id="customCheck" onchange="toggleCustom()">
       <label for="customCheck" class="choice-name">Custom</label>
     </div>
-    <p class="custom-hint">Add your own meal or food item name using any existing color/style. Preset cards above keep their original wording and colors.</p>
+    <p class="custom-hint">Paste one food item per line. Each item gets its own card. The style and quantity apply to each item.</p>
     <div class="custom-options">
       <div>
         <label for="customStyle">Color / style</label>
         <select id="customStyle" disabled onchange="makeCards()"></select>
       </div>
       <div>
-        <label for="customQty">Quantity</label>
+        <label for="customQty">Copies per item</label>
         <input id="customQty" type="number" min="1" max="99" value="1" disabled oninput="makeCards()">
       </div>
       <div class="custom-wide">
-        <label for="customName">Custom Meal / Food Item Name</label>
-        <input id="customName" type="text" maxlength="80" placeholder="e.g., Grilled Chicken" disabled oninput="makeCards()">
+        <label for="customName">Food items (one per line)</label>
+        <textarea id="customName" rows="6" style="resize:vertical;line-height:1.5" placeholder="Grilled Chicken&#10;Roasted Vegetables&#10;Garlic Mashed Potatoes" disabled oninput="makeCards()"></textarea>
       </div>
       <div class="custom-wide">
-        <label for="customDescription">Short description (optional)</label>
+        <label for="customDescription">Shared description for all items (optional)</label>
         <input id="customDescription" type="text" maxlength="60" placeholder="e.g., With fresh herbs" disabled oninput="makeCards()">
       </div>
     </div>
@@ -1347,7 +1347,7 @@ Object.keys(mealData).forEach(function(id){
 
 function toggleCustom(){
   var enabled = document.getElementById("customCheck").checked;
-  document.querySelectorAll(".custom-options input, .custom-options select").forEach(function(field){
+  document.querySelectorAll(".custom-options textarea, .custom-options input, .custom-options select").forEach(function(field){
     field.disabled = !enabled;
   });
   makeCards();
@@ -1535,14 +1535,19 @@ function getCards(){
 
   if(document.getElementById("customCheck").checked){
     var style = mealData[document.getElementById("customStyle").value];
-    var custom = Object.assign({}, style, {
-      custom: true,
-      category: style.name,
-      name: escapeCustomText(document.getElementById("customName").value.trim() || "Custom Meal"),
-      description: escapeCustomText(document.getElementById("customDescription").value.trim())
-    });
+    var names = document.getElementById("customName").value.split(/\r\n?|\n/).map(function(line){
+      return line.trim();
+    }).filter(Boolean);
     var count = Math.max(1, Math.min(99, parseInt(document.getElementById("customQty").value, 10) || 1));
-    for(var c=0;c<count;c++) cards.push(custom);
+    names.forEach(function(name){
+      var custom = Object.assign({}, style, {
+        custom: true,
+        category: style.name,
+        name: escapeCustomText(name),
+        description: escapeCustomText(document.getElementById("customDescription").value.trim())
+      });
+      for(var c=0;c<count;c++) cards.push(custom);
+    });
   }
   return cards;
 }
