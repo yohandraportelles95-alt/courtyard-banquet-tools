@@ -12,7 +12,7 @@
 <h1>Front desk prints</h1>
 <label for="kind">Design</label><select id="kind"><option>Elite Welcome Gift · $10 credit</option><option>Blank coupon</option><option>Blank poster</option></select>
 <div id="art"><label for="photo">Optional full front artwork</label><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"><small>Choose a 3.5 × 2 image, such as Leslie’s 1.webp, to replace the front. Images stay on this device.</small><button type="button" id="clear" hidden>Remove artwork</button></div>
-<div id="fields"><label for="title">Heading</label><input id="title" maxlength="65">
+<label id="styleChoice"><input style="width:auto;accent-color:#17383e" id="scene" type="checkbox" checked> Soft Bistro photo</label><div id="fields"><label for="title">Heading</label><input id="title" maxlength="65">
 <label for="offer">Featured text</label><input id="offer" maxlength="60">
 <label for="details">Message</label><textarea id="details" rows="3"></textarea>
 <label for="lines">Write-in labels, separated by commas (up to two)</label><input id="lines" maxlength="60"></div>
@@ -29,21 +29,32 @@ Breakfast  ·  Mon–Fri 6–10 am  /  Sat–Sun 7–11 am
 Dinner  ·  Daily 5–10 pm`],[],[]];
 let mode=0,artwork=['',''],front,back;
 const ctx=document.createElement('canvas').getContext('2d');
+let serial=0;
 function design(isBack){
  const poster=mode===2,w=poster?2250:1050,h=poster?3000:600;
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  svg.setAttribute('viewBox','0 0 '+w+' '+h);
- function add(tag,attrs,value=''){const el=document.createElementNS(svg.namespaceURI,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);el.textContent=value;svg.append(el)}
+ function add(tag,attrs,value=''){const el=document.createElementNS(svg.namespaceURI,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);el.textContent=value;svg.append(el);return el}
  if(!isBack&&artwork[mode]){add('image',{href:artwork[mode],width:w,height:h});return svg}
  add('rect',{x:16,y:16,width:w-32,height:h-32,fill:'white',stroke:'#ae9361','stroke-width':3});
  const labels=isBack?[]:$('lines').value.split(',').map(x=>x.trim()).filter(Boolean);
  if(labels.length>2)throw Error('Use up to two write-in labels.');
  const rail=!isBack&&!poster&&mode===0;
- const x=rail?645:w/2,max=rail?685:w-108;
+ const x=rail?667:w/2,max=rail?635:w-108;
  if(rail){
- add('image',{href:'../assets/branding/courtyard-logo.webp',x:40,y:145,width:202,height:250});
- add('path',{d:'M260 74V526',stroke:'#ae9361','stroke-width':2});
- add('text',{x:141,y:407,'text-anchor':'middle','font-size':20,fill:'#17383e','font-family':'Arial'},'Dallas Carrollton')}
+ if($('scene').checked){
+ const id='wash'+(++serial);
+ const gradient=add('linearGradient',{id,x1:'0%',y1:'0%',x2:'0%',y2:'100%'});
+ for(const [offset,opacity] of [[0,.88],[.28,.98],[.53,.94],[.78,.72],[1,.62]]){
+ gradient.append(add('stop',{offset,'stop-color':'#fffdf8','stop-opacity':opacity}))}
+ const panel=add('svg',{x:19,y:19,width:280,height:562,overflow:'hidden'});
+ panel.append(add('image',{href:'../assets/events/social.jpg',x:-200,y:0,width:846,height:562,preserveAspectRatio:'xMidYMid slice'}));
+ panel.append(add('rect',{width:280,height:562,fill:'url(#'+id+')'}));
+ }
+
+ add('image',{href:'../assets/branding/courtyard-logo.webp',x:45,y:86,width:228,height:230});
+ add('path',{d:'M299 19V581',stroke:'#ae9361','stroke-width':2});
+ add('text',{x:159,y:325,'text-anchor':'middle','font-size':20,fill:'#17383e','font-family':'Arial'},'Dallas Carrollton')}
  const blocks=isBack?[[$('terms').value,31,'Arial']]:[[$('title').value,poster?180:62,'Georgia'],[$('offer').value,poster?230:80,'Georgia'],[$('details').value,poster?92:36,'Arial']];
  const step=poster?370:125,limit=h-85-step*labels.length;
  let rows,total;
@@ -74,7 +85,7 @@ function design(isBack){
 }
 function render(){
  $('pages').replaceChildren();$('preview').replaceChildren();$('error').textContent='';
- $('fields').hidden=!!artwork[mode];$('art').hidden=$('reverse').hidden=mode===2;$('clear').hidden=!artwork[mode];
+ $('styleChoice').hidden=mode!==0||!!artwork[mode];$('fields').hidden=!!artwork[mode];$('art').hidden=$('reverse').hidden=mode===2;$('clear').hidden=!artwork[mode];
  $('print').disabled=true;
  try{
  front=design(false);back=mode!==2&&$('terms').value.trim()?design(true):null;
@@ -95,8 +106,9 @@ function build(){
  if($('print').disabled||!$('qty').validity.valid)return;
  for(let i=0;i<Number($('qty').value);i++)for(const face of back?[front,back]:[front]){
  const sheet=document.createElement('div');sheet.className=mode===2?'sheet poster':'sheet';
- for(let j=0;j<(mode===2?1:10);j++)sheet.append(face.cloneNode(true));$('pages').append(sheet)}
+ for(let j=0;j<(mode===2?1:10);j++)sheet.append(face===front&&mode===0&&!artwork[mode]?design(false):face.cloneNode(true));$('pages').append(sheet)}
 }
+$('scene').onchange=render;
 window.onbeforeprint=build;
 $('editor').onsubmit=e=>{e.preventDefault();build();requestAnimationFrame(()=>window.print())};switchDesign();
 </script></html>
