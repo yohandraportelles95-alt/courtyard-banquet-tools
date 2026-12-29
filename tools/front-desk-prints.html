@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Front Desk Print Studio · Courtyard Carrollton</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#efeee8;color:#17383e;font:15px/1.5 Arial,sans-serif}header{background:#17383e;color:white;padding:20px 5%;display:flex;justify-content:space-between}a{color:inherit}main{margin:32px auto;width:92%;max-width:1150px;display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:4vw}form{background:#fff;padding:24px;align-self:start}h1,h2{font:normal 32px Georgia;margin:0 0 16px}h2{font-size:22px}label{display:block;font-weight:bold;margin:12px 0 4px}input,select,textarea,button{font:inherit;width:100%;padding:9px;border:1px solid #b6c1bb;color:inherit;background:white}textarea{resize:vertical}button{background:#17383e;color:white;cursor:pointer;margin-top:14px;padding:12px}button:disabled{opacity:.5}small{display:block;margin-top:10px}section{min-width:0}#preview{max-width:620px}svg{display:block;width:100%;background:white}#preview svg{margin-bottom:22px;box-shadow:0 4px 15px #17383e18}#pages{display:none}#error{color:#922e19}
+@media(max-width:760px){main{display:block}section{margin-top:24px}header{font-size:13px}}
+@page{size:letter portrait;margin:0}
+@media print{body{background:white}header,main{display:none}#pages{display:block}.sheet{width:8.5in;height:10.99in;display:grid;place-content:center;grid-template-columns:repeat(2,3.5in);grid-auto-rows:2in;break-inside:avoid}.sheet+.sheet{break-before:page}.sheet svg{outline:.4pt dashed #aaa}.poster{grid-template-columns:7.5in;grid-auto-rows:10in}.poster svg{outline:none}}
+</style>
+<header><a href="../index.html">← Print Studio</a><span>Courtyard Dallas Carrollton</span></header>
+<main><form id="editor">
+<h1>Front desk prints</h1>
+<label for="kind">Design</label><select id="kind"><option>Elite Welcome Gift · $10 credit</option><option>Blank coupon</option><option>Blank poster</option></select>
+<div id="art"><label for="photo">Optional full front artwork</label><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"><small>Choose a 3.5 × 2 image, such as Leslie’s 1.webp, to replace the front. Images stay on this device.</small><button type="button" id="clear" hidden>Remove artwork</button></div>
+<div id="fields"><label for="title">Heading</label><input id="title" maxlength="65">
+<label for="offer">Featured text</label><input id="offer" maxlength="60">
+<label for="details">Message</label><textarea id="details" rows="3"></textarea>
+<label for="lines">Write-in labels, separated by commas (up to two)</label><input id="lines" maxlength="60"></div>
+<div id="reverse"><label for="terms">Back · leave empty for single-sided</label><textarea id="terms" rows="8"></textarea></div>
+<label for="qty">Sheets</label><input id="qty" type="number" min="1" max="50" value="1">
+<button type="submit" id="print">Print / Save PDF</button><small id="error" role="alert"></small><small id="hint"></small>
+</form><section><h2>Print preview</h2><div id="preview"></div></section></main><div id="pages"></div>
+<script>
+const $=id=>document.getElementById(id), keys=['title','offer','details','lines','terms'];
+const drafts=[['Elite Welcome Gift','$10 Credit','','Last Name, Room Number',`For the named member only. The US$10 credit is issued per stay and must be used in full at one meal or in one Market purchase. Credits cannot be combined or carried over. Alcohol is eligible where local law permits. No cash value. Cannot be applied to room rates or gratuities. Please present this card before ordering.
+
+BISTRO HOURS
+Breakfast  ·  Mon–Fri 6–10 am  /  Sat–Sun 7–11 am
+Dinner  ·  Daily 5–10 pm`],[],[]];
+let mode=0,artwork=['',''],front,back;
+const ctx=document.createElement('canvas').getContext('2d');
+function design(isBack){
+ const poster=mode===2,w=poster?2250:1050,h=poster?3000:600;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);
+ function add(tag,attrs,value=''){const el=document.createElementNS(svg.namespaceURI,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);el.textContent=value;svg.append(el)}
+ if(!isBack&&artwork[mode]){add('image',{href:artwork[mode],width:w,height:h});return svg}
+ add('rect',{x:16,y:16,width:w-32,height:h-32,fill:'white',stroke:'#ae9361','stroke-width':3});
+ const labels=isBack?[]:$('lines').value.split(',').map(x=>x.trim()).filter(Boolean);
+ if(labels.length>2)throw Error('Use up to two write-in labels.');
+ const rail=!isBack&&!poster&&mode===0;
+ const x=rail?645:w/2,max=rail?685:w-108;
+ if(rail){
+ add('image',{href:'../assets/branding/courtyard-logo.webp',x:40,y:145,width:202,height:250});
+ add('path',{d:'M260 74V526',stroke:'#ae9361','stroke-width':2});
+ add('text',{x:141,y:407,'text-anchor':'middle','font-size':20,fill:'#17383e','font-family':'Arial'},'Dallas Carrollton')}
+ const blocks=isBack?[[$('terms').value,31,'Arial']]:[[$('title').value,poster?180:62,'Georgia'],[$('offer').value,poster?230:80,'Georgia'],[$('details').value,poster?92:36,'Arial']];
+ const step=poster?370:125,limit=h-85-step*labels.length;
+ let rows,total;
+ for(let scale=100;scale>=40;scale-=2){
+ rows=[];total=0;
+ for(const [value,size,font] of blocks){
+ if(!value.trim())continue;
+ const n=Math.floor(size*scale/100);
+ ctx.font=n+'px '+font;
+ for(const p of value.trim().split('\n')){
+ let line='';
+ const push=()=>{rows.push([line,n,font]);total+=n*(line?1.2:.55);line=''};
+ for(const word of p.trim().split(/\s+/)){
+ if(ctx.measureText(line+' '+word).width>max&&line)push();
+ line+=(line?' ':'')+word;
+ if(ctx.measureText(line).width>max)total+=h}
+ push()}
+ total+=n*.2;rows.push(['',n*.2, font,true])}
+ if(total<=limit)break}
+ if(total>limit||rows.some(([s,n])=>s&&n<(poster?46:26)))throw Error('Shorten the text so it fits comfortably.');
+ let y=42+(limit-total)/2;
+ function write(s,n,font,baseline){add('text',{x,y:baseline,'text-anchor':'middle','font-family':font,'font-size':n,fill:'#17383e'},s)}
+ for(const [s,n,font,gap] of rows){if(s)write(s,n,font,y+n);y+=gap?n:n*(s?1.2:.55)}
+ labels.forEach((s,i)=>{let b=h-48-(labels.length-i-1)*step;
+ const n=poster?72:31;ctx.font=n+'px Arial';if(ctx.measureText(s).width>max)throw Error('Shorten the write-in labels.');
+ add('path',{d:'M'+(x-max*.42)+' '+(b-n*1.35)+'h'+max*.84,stroke:'#17383e','stroke-width':2});write(s,n,'Arial',b-n*.15)});
+ return svg
+}
+function render(){
+ $('pages').replaceChildren();$('preview').replaceChildren();$('error').textContent='';
+ $('fields').hidden=!!artwork[mode];$('art').hidden=$('reverse').hidden=mode===2;$('clear').hidden=!artwork[mode];
+ $('print').disabled=true;
+ try{
+ front=design(false);back=mode!==2&&$('terms').value.trim()?design(true):null;
+ $('preview').append(front);if(back)$('preview').append('Back',back);
+ $('hint').textContent=(mode===2?'One letter poster':'10 coupons · 3.5 × 2 inches')+' per sheet. Select Letter, portrait, actual size (100%), no margins or headers. '+(back?'Print double-sided, flip on the long edge. Test one sheet before printing a batch.':'Print single-sided.');
+ $('print').disabled=!artwork[mode]&&!keys.slice(0,4).some(k=>$(k).value.trim());
+ }catch(e){$('error').textContent=e.message}
+}
+function switchDesign(){mode=$('kind').selectedIndex;keys.forEach((k,i)=>$(k).value=drafts[mode][i]||'');$('photo').value='';render()}
+$('kind').onchange=switchDesign;
+keys.forEach((k,i)=>$(k).oninput=()=>{drafts[mode][i]=$(k).value;render()});
+$('clear').onclick=()=>{artwork[mode]='';$('photo').value='';render()};
+$('photo').onchange=async()=>{const file=$('photo').files[0],m=mode;if(!file)return;
+try{if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error();
+const reader=new FileReader();reader.onload=async()=>{const img=new Image();img.src=reader.result;try{await img.decode();artwork[m]=img.src;render()}catch{$('error').textContent='Unable to open image.'}};reader.readAsDataURL(file)}catch{$('error').textContent='Select PNG, JPEG or WebP.'}};
+function build(){
+ $('pages').replaceChildren();
+ if($('print').disabled||!$('qty').validity.valid)return;
+ for(let i=0;i<Number($('qty').value);i++)for(const face of back?[front,back]:[front]){
+ const sheet=document.createElement('div');sheet.className=mode===2?'sheet poster':'sheet';
+ for(let j=0;j<(mode===2?1:10);j++)sheet.append(face.cloneNode(true));$('pages').append(sheet)}
+}
+window.onbeforeprint=build;
+$('editor').onsubmit=e=>{e.preventDefault();build();requestAnimationFrame(()=>window.print())};switchDesign();
+</script></html>
